@@ -6,6 +6,10 @@
 
 A collection of auto-generated API clients for the Hey Bible App API in multiple programming languages. These clients provide easy access to Bible translations, verses, favorites, notes, images, chats, and tags through type-safe interfaces.
 
+## 📜 The API spec
+
+[`openapi.yaml`](openapi.yaml) in this repository is the canonical OpenAPI specification for the Hey Bible API. The generated clients and the API reference at [docs.heybible.app/api](https://docs.heybible.app/api) come from it, and the MCP server and the CLI get the API through `@hey-bible/client`. When the API changes, change this file first; any other copy of the spec should be kept in sync with it, not edited on its own.
+
 ## 🌍 Available Clients
 
 | Language   | Directory      | Status | Package Name         |
@@ -20,7 +24,7 @@ Each client has its own documentation with installation and usage instructions. 
 
 ```
 hey-bible-client/
-├── openapi.yaml                 # OpenAPI specification
+├── openapi.yaml                 # OpenAPI specification (canonical)
 ├── typescript/                 # TypeScript client
 │   ├── src/                    # Generated source code
 │   ├── dist/                   # Built JavaScript files
@@ -121,6 +125,7 @@ The clients provide access to the following endpoints:
 
 ### 🔍 Search
 - Search for verses by book, chapter, and verse range
+- Passages can cross chapters, e.g. Genesis 8:20–9:17: pass `start_chapter` and `end_chapter` (at most five chapters). `chapter` still works but is deprecated in favour of `start_chapter`
 - Saves results to the user's account
 - Supports specifying a Bible translation
 
