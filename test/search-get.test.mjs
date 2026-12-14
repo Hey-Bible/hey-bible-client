@@ -36,12 +36,15 @@ const verse = {
   bible_id: "esv",
   book: "Genesis",
   chapter: 8,
+  start_chapter: 8,
+  end_chapter: 9,
   start_verse: 20,
   end_verse: 17,
-  content: "<sup>20</sup>Then Noah built an altar…",
+  content: "<sup>20</sup>Then Noah built an altar… <sup>9:1</sup>And God blessed Noah…",
   is_favorite: false,
   created_at: "2026-12-06T00:00:00Z",
   last_updated: "2026-12-06T00:00:00Z",
+  fums_token: "token-ch8 token-ch9",
 };
 
 test("searchGet sends start_chapter and end_chapter for a cross-chapter passage", async () => {
@@ -69,6 +72,23 @@ test("searchGet sends start_chapter and end_chapter for a cross-chapter passage"
   assert.equal(calls[0].init.headers["X-Hey-Bible-Api-Key"], "test-key");
   assert.equal(result.verse.book, "Genesis");
   assert.equal(result.verse.startVerse, 20);
+});
+
+test("searchGet returns where a cross-chapter passage starts and ends", async () => {
+  const { fetchApi } = fakeFetch(200, { verse });
+  const { verse: got } = await apiWith(fetchApi).searchGet({
+    book: "Genesis",
+    startChapter: 8,
+    endChapter: 9,
+    startVerse: 20,
+    endVerse: 17,
+  });
+  // Genesis 8:20-9:17: without end_chapter this would read as an empty range in chapter 8.
+  assert.equal(got.startChapter, 8);
+  assert.equal(got.startVerse, 20);
+  assert.equal(got.endChapter, 9);
+  assert.equal(got.endVerse, 17);
+  assert.equal(got.fumsToken, "token-ch8 token-ch9");
 });
 
 test("searchGet still sends the deprecated chapter parameter", async () => {
@@ -102,7 +122,7 @@ test("searchGet still requires book", async () => {
 });
 
 test("searchGet throws a ResponseError carrying the 400 body", async () => {
-  const message = "end_chapter must not be before start_chapter";
+  const message = "Parameter end_chapter must be >= start_chapter and <= 999";
   const { fetchApi } = fakeFetch(400, { error: message });
   const error = await apiWith(fetchApi)
     .searchGet({ book: "Genesis", startChapter: 9, endChapter: 8 })

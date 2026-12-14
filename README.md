@@ -126,8 +126,13 @@ The clients provide access to the following endpoints:
 ### 🔍 Search
 - Search for verses by book, chapter, and verse range
 - Passages can cross chapters, e.g. Genesis 8:20–9:17: pass `start_chapter` and `end_chapter` (at most five chapters). `chapter` still works but is deprecated in favour of `start_chapter`
+- The response gives `start_chapter` and `end_chapter`, so a typed client can tell where a cross-chapter passage ends, plus a `fums_token` for licensed translations
 - Saves results to the user's account
-- Supports specifying a Bible translation
+- Supports specifying a Bible translation (defaults to CSB)
+
+### 📜 Saved verses
+- Get the verses saved to the account, most recently updated first, with pagination (`GET /verses`)
+- Get one saved verse by ID, with its notes and images
 
 ### ⭐ Favorites
 - Get favorited verses with pagination
@@ -150,6 +155,10 @@ The clients provide access to the following endpoints:
 
 ### 🏷️ Tags
 - Get all user-defined tags (for filtering favorites)
+
+### 💳 Credits
+- Get the account's credit balance and what an image costs with each model (`GET /credits`)
+- Check it before `POST /images`, which answers 402 when the balance is too low
 
 For detailed API documentation, see the [OpenAPI specification](openapi.yaml) or visit [docs.heybible.app/api](https://docs.heybible.app/api).
 
