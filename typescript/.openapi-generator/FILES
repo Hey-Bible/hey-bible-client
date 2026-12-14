@@ -17,6 +17,7 @@ src/models/ChatsGet200ResponseOneOf1Chat.ts
 src/models/ChatsGet200ResponseOneOf1ChatChatMessagesInner.ts
 src/models/ChatsGet200ResponseOneOfChatsInner.ts
 src/models/ChatsGet200ResponseOneOfChatsInnerVerses.ts
+src/models/CreditBalance.ts
 src/models/FavoritesGet200Response.ts
 src/models/FavoritesGet200ResponseFavoritesInner.ts
 src/models/FavoritesGet200ResponseFavoritesInnerConversationsInner.ts
@@ -26,14 +27,19 @@ src/models/FavoritesGet200ResponseFavoritesInnerTagsInner.ts
 src/models/GenerateImageRequest.ts
 src/models/GenerateImageResponse.ts
 src/models/GeneratedImage.ts
+src/models/ImageModelCost.ts
 src/models/ImagesGet200Response.ts
 src/models/ImagesGet200ResponseImagesInner.ts
 src/models/NotesGet200Response.ts
 src/models/NotesGet200ResponseNotesInner.ts
+src/models/SavedVerse.ts
+src/models/SavedVersesResponse.ts
 src/models/SearchGet200Response.ts
 src/models/SearchGet200ResponseVerse.ts
 src/models/TagsGet200Response.ts
 src/models/TagsGet200ResponseTagsInner.ts
+src/models/VerseImage.ts
+src/models/VerseNote.ts
 src/models/index.ts
 src/runtime.ts
 tsconfig.json

@@ -2,13 +2,13 @@ openapi: 3.0.0
 info:
   title: Hey Bible App API
   description: Public API for accessing Bible app data
-  version: 1.2.0
+  version: 1.3.0
 servers:
   - url: https://api.heybible.app
     description: Production server
 tags:
   - name: HeyBible
-    description: Hey Bible App API endpoints for bibles, favorites, notes, images, chats, and tags
+    description: Hey Bible App API endpoints for bibles, books, search, saved verses, favorites, notes, images, chats, tags, and credits
 paths:
   /bibles:
     get:
@@ -270,7 +270,11 @@ paths:
       tags:
         - HeyBible
       summary: Search for verses
-      description: Search for Bible verses by book and chapter. Saves the result to the user's account. If start_verse and end_verse are omitted, returns the full chapter.
+      description: >-
+        Search for a Bible passage by book, chapter range and verse range. Saves the result to the user's account.
+        A passage may cross chapters (e.g. Genesis 8:20-9:17): pass start_chapter and end_chapter, and it comes back as one verse.
+        If start_verse and end_verse are omitted, returns every verse from the start of start_chapter to the end of end_chapter.
+        In a passage that crosses chapters, the first verse of each later chapter is numbered chapter:verse in the content (<sup>9:1</sup>).
       parameters:
         - name: book
           in: query
@@ -278,33 +282,51 @@ paths:
           schema:
             type: string
           description: Book name (e.g. "John", "Genesis", "1 Corinthians")
-        - name: chapter
+        - name: start_chapter
           in: query
-          required: true
+          required: false
           schema:
             type: integer
             minimum: 1
-          description: Chapter number
+            maximum: 999
+          description: Chapter the passage starts in. Required unless the deprecated `chapter` is given.
+        - name: end_chapter
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 999
+          description: Chapter the passage ends in (defaults to start_chapter). Must not be before start_chapter, and a passage spans at most five chapters.
+        - name: chapter
+          in: query
+          required: false
+          deprecated: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 999
+          description: Deprecated, use start_chapter. Still accepted, and treated as start_chapter when start_chapter is omitted.
         - name: start_verse
           in: query
           required: false
           schema:
             type: integer
             minimum: 1
-          description: Starting verse number (defaults to 1)
+          description: Starting verse number in start_chapter (defaults to 1)
         - name: end_verse
           in: query
           required: false
           schema:
             type: integer
             minimum: 1
-          description: Ending verse number (defaults to last verse in chapter)
+          description: Ending verse number in end_chapter (defaults to the last verse of end_chapter)
         - name: bible_id
           in: query
           required: false
           schema:
             type: string
-          description: Bible translation ID (defaults to ESV). Use /bibles to get available IDs.
+          description: Bible translation ID (defaults to CSB). Use /bibles to get available IDs.
       responses:
         '200':
           description: Verse retrieved successfully
@@ -326,10 +348,20 @@ paths:
                         type: string
                       chapter:
                         type: integer
+                        deprecated: true
+                        description: Same as start_chapter. Kept for clients written before passages could cross chapters; use start_chapter and end_chapter.
+                      start_chapter:
+                        type: integer
+                        description: Chapter the passage starts in
+                      end_chapter:
+                        type: integer
+                        description: Chapter the passage ends in. Later than start_chapter for a passage that crosses chapters (Genesis 8:20-9:17).
                       start_verse:
                         type: integer
+                        description: First verse, in start_chapter
                       end_verse:
                         type: integer
+                        description: Last verse, in end_chapter
                       content:
                         type: string
                         description: HTML content with superscript verse numbers
@@ -341,10 +373,62 @@ paths:
                       last_updated:
                         type: string
                         format: date-time
+                      fums_token:
+                        type: string
+                        nullable: true
+                        description: api.bible Fair Use Management System token for this content. A passage that crosses chapters carries one token per chapter, space-separated. Report each to https://fums.api.bible/f3 each time you display the verse (see https://docs.api.bible/guides/fair-use). Null for public-domain bibles.
         '400':
-          description: Bad request - invalid book, chapter, or verse range
+          description: Bad request - invalid book, chapter range, or verse range (for example, no start_chapter or chapter, end_chapter before start_chapter, or more than five chapters)
         '401':
           description: Unauthorized - invalid or expired API key
+        '500':
+          description: Internal server error
+  /verses:
+    get:
+      tags:
+        - HeyBible
+      summary: Get saved verses
+      description: >-
+        List the verses saved to the user's account, most recently updated first.
+        Every search saves its passage here. Pass id to get one saved verse with its notes and images.
+      parameters:
+        - name: id
+          in: query
+          required: false
+          schema:
+            type: integer
+          description: ID of one saved verse. The response then holds only that verse, with its notes and images.
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 10
+            minimum: 1
+          description: Number of verses to return (ignored if id is set)
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
+          description: Number of verses to skip (ignored if id is set)
+      responses:
+        '200':
+          description: Verses retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedVersesResponse'
+        '401':
+          description: Unauthorized - invalid or expired API key
+        '404':
+          description: Not found - no saved verse with that id on this account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
         '500':
           description: Internal server error
   /chats:
@@ -645,6 +729,25 @@ paths:
           description: Unauthorized - invalid or expired API key
         '500':
           description: Internal server error
+  /credits:
+    get:
+      tags:
+        - HeyBible
+      summary: Get credit balance
+      description: >-
+        The account's credit balance, and what an image costs with each model POST /images can use.
+        POST /images spends credits and answers 402 when the balance is too low, so check here first.
+      responses:
+        '200':
+          description: Balance and image prices retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreditBalance'
+        '401':
+          description: Unauthorized - invalid or expired API key
+        '500':
+          description: Internal server error
 components:
   securitySchemes:
     ApiKeyAuth:
@@ -772,5 +875,174 @@ components:
         error:
           type: string
           description: What went wrong
+    CreditBalance:
+      type: object
+      required:
+        - balance
+        - image_models
+      properties:
+        balance:
+          type: integer
+          description: Credits left on the account
+        image_models:
+          type: array
+          description: The models POST /images can use, cheapest first
+          items:
+            $ref: '#/components/schemas/ImageModelCost'
+    ImageModelCost:
+      type: object
+      required:
+        - id
+        - name
+        - cost_credits
+      properties:
+        id:
+          type: string
+          description: Model ID, to pass as model to POST /images (e.g. "flux-2-pro")
+        name:
+          type: string
+          description: Display name (e.g. "Flux 2 Pro")
+        cost_credits:
+          type: integer
+          description: Credits one image with this model costs
+    SavedVersesResponse:
+      type: object
+      required:
+        - verses
+      properties:
+        verses:
+          type: array
+          description: The saved verses. Holds one verse when id is set.
+          items:
+            $ref: '#/components/schemas/SavedVerse'
+        count:
+          type: integer
+          description: Number of verses in this response, not the total saved. Omitted when id is set.
+        offset:
+          type: integer
+          description: The offset used. Omitted when id is set.
+        limit:
+          type: integer
+          description: The limit used. Omitted when id is set.
+    SavedVerse:
+      type: object
+      description: A passage saved to the account by a search
+      properties:
+        id:
+          type: integer
+        user_id:
+          type: string
+          nullable: true
+        bible_id:
+          type: string
+          nullable: true
+        book:
+          type: string
+          nullable: true
+        chapter:
+          type: integer
+          nullable: true
+          deprecated: true
+          description: Same as start_chapter. Kept for clients written before passages could cross chapters; use start_chapter and end_chapter.
+        start_chapter:
+          type: integer
+          description: Chapter the passage starts in
+        end_chapter:
+          type: integer
+          description: Chapter the passage ends in. Later than start_chapter for a passage that crosses chapters.
+        start_verse:
+          type: integer
+          nullable: true
+          description: First verse, in start_chapter
+        end_verse:
+          type: integer
+          nullable: true
+          description: Last verse, in end_chapter
+        content:
+          type: string
+          nullable: true
+          description: HTML content with superscript verse numbers
+        is_favorite:
+          type: boolean
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        last_updated:
+          type: string
+          format: date-time
+          nullable: true
+        content_refreshed_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When content was last fetched from the translation's source
+        fums_token:
+          type: string
+          nullable: true
+          description: api.bible Fair Use Management System token for this content. A passage that crosses chapters carries one token per chapter, space-separated. Report each to https://fums.api.bible/f3 each time you display the verse (see https://docs.api.bible/guides/fair-use). Null for public-domain bibles.
+        notes:
+          type: array
+          description: The verse's notes. Only present when the verse was requested by id.
+          items:
+            $ref: '#/components/schemas/VerseNote'
+        images:
+          type: array
+          description: The verse's images. Only present when the verse was requested by id.
+          items:
+            $ref: '#/components/schemas/VerseImage'
+    VerseNote:
+      type: object
+      properties:
+        id:
+          type: integer
+        verse_id:
+          type: integer
+        user_id:
+          type: string
+        content:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+        last_modified:
+          type: string
+          format: date-time
+          nullable: true
+    VerseImage:
+      type: object
+      description: An image saved for the verse. The paths point into Hey Bible's storage and are not links; use GET /images?id= for a signed link.
+      properties:
+        id:
+          type: integer
+        verse_id:
+          type: integer
+        user_id:
+          type: string
+        storage_path:
+          type: string
+        thumbnail_path:
+          type: string
+          nullable: true
+        background_path:
+          type: string
+          nullable: true
+        prompt:
+          type: string
+          nullable: true
+        size:
+          type: string
+          nullable: true
+        model:
+          type: string
+          nullable: true
+        overlay:
+          type: object
+          nullable: true
+          description: Layout of the quote drawn over the picture
+        created_at:
+          type: string
+          format: date-time
 security:
   - ApiKeyAuth: []
